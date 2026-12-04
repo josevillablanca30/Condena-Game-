@@ -9,42 +9,57 @@ permissions:
   contents: read
 
 jobs:
-  windows:
-    runs-on: windows-2022
-    timeout-minutes: 15
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Exportar y arrancar el EXE de Godot 4.2.2
+      - name: Exportar Windows x64 con Godot 4.2.2
+        run: |
+          set -euo pipefail
+          toolchain="$RUNNER_TEMP/condena-engine"
+          templates="$HOME/.local/share/godot/export_templates/4.2.2.stable"
+          release='https://github.com/godotengine/godot-builds/releases/download/4.2.2-stable/Godot_v4.2.2-stable'
+          mkdir -p "$toolchain" "$templates" "$GITHUB_WORKSPACE/build-qa"
+          curl -fsSL --retry 2 "${release}_linux.x86_64.zip" -o "$toolchain/editor.zip"
+          curl -fsSL --retry 2 "${release}_export_templates.tpz" -o "$toolchain/templates.tpz"
+          unzip -oq "$toolchain/editor.zip" -d "$toolchain"
+          unzip -jo "$toolchain/templates.tpz" 'templates/windows_release_x86_64*' -d "$templates"
+          godot="$toolchain/Godot_v4.2.2-stable_linux.x86_64"
+          "$godot" --version
+          "$godot" --headless --editor --import
+          "$godot" --headless --export-release 'Windows PC' "$GITHUB_WORKSPACE/build-qa/CONDENA.exe"
+          sha256sum build-qa/CONDENA.exe
+      - uses: actions/cache/save@v4
+        with:
+          path: build-qa/CONDENA.exe
+          key: condena-windows-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          enableCrossOsArchive: true
+
+  windows:
+    needs: export
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: build-qa/CONDENA.exe
+          key: condena-windows-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: Arrancar el EXE extraído
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $qa = Join-Path $env:RUNNER_TEMP 'condena'
-          $templates = Join-Path $env:APPDATA 'Godot/export_templates/4.2.2.stable'
-          New-Item -ItemType Directory -Force $qa, $templates, "$qa/export" | Out-Null
-          $release = 'https://github.com/godotengine/godot-builds/releases/download/4.2.2-stable/Godot_v4.2.2-stable'
-          curl.exe --fail --location --silent --show-error --retry 2 "$($release)_win64.exe.zip" -o "$qa/editor.zip"
-          if ($LASTEXITCODE) { throw 'Descarga del editor fallida' }
-          curl.exe --fail --location --silent --show-error --retry 2 "$($release)_export_templates.tpz" -o "$qa/templates.zip"
-          if ($LASTEXITCODE) { throw 'Descarga de las plantillas fallida' }
-          Expand-Archive "$qa/editor.zip" "$qa/editor"
-          tar.exe -xf "$qa/templates.zip" -C $templates --strip-components=1 templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe
-          if ($LASTEXITCODE) { throw 'Extracción de la plantilla fallida' }
-          $godot = Get-ChildItem "$qa/editor" -Filter '*_win64.exe' | Select-Object -First 1 -ExpandProperty FullName
-          $project = $env:GITHUB_WORKSPACE
-          $process = Start-Process $godot -WorkingDirectory $project -ArgumentList "--headless --path `"$project`" --editor --import --log-file `"$qa/import.log`"" -PassThru -Wait
-          if (Test-Path "$qa/import.log") { Get-Content "$qa/import.log" }
-          if ($process.ExitCode -ne 0) { throw "Importación fallida ($($process.ExitCode))" }
-          $arguments = "--headless --path `"$project`" --export-release `"Windows PC`" `"$qa/export/CONDENA.exe`" --log-file `"$qa/export.log`""
-          $process = Start-Process $godot -WorkingDirectory $project -ArgumentList $arguments -PassThru -Wait
-          if (Test-Path "$qa/export.log") { Get-Content "$qa/export.log" }
-          if ($process.ExitCode -ne 0) { throw "Exportación fallida ($($process.ExitCode))" }
-          Compress-Archive "$qa/export/CONDENA.exe" "$qa/test.zip"
-          Expand-Archive "$qa/test.zip" "$qa/extracted"
-          $game = "$qa/extracted/CONDENA.exe"
+          Compress-Archive 'build-qa/CONDENA.exe' "$qa.zip"
+          Expand-Archive "$qa.zip" "$qa/extracted"
+          $game = Join-Path $qa 'extracted/CONDENA.exe'
           Get-FileHash $game -Algorithm SHA256
           $process = Start-Process -FilePath $game -WorkingDirectory "$qa/extracted" -ArgumentList "--headless --quit-after 120 --log-file `"$qa/startup.log`"" -PassThru -Wait
-          Get-Content "$qa/startup.log"
-          if ($process.ExitCode -ne 0 -or (Select-String -Path "$qa/startup.log" -Pattern 'SCRIPT ERROR|^ERROR:')) { throw 'Fallo de arranque del EXE' }
+          if (Test-Path "$qa/startup.log") { Get-Content "$qa/startup.log" }
+          if ($process.ExitCode -ne 0 -or -not (Test-Path "$qa/startup.log") -or (Select-String -Path "$qa/startup.log" -Pattern 'SCRIPT ERROR|^ERROR:')) { throw "Fallo de arranque del EXE ($($process.ExitCode))" }
       - name: Probar las tres rutas en el ejecutable Windows extraído
         shell: pwsh
         run: |
@@ -75,6 +90,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $qa = Join-Path $env:RUNNER_TEMP 'condena'
           $log = "$qa/window.log"
+          $profile = Join-Path $env:APPDATA 'Godot/app_userdata/CONDENA'
+          if (Test-Path $profile) { Move-Item $profile "$qa/headless-last-profile" }
           $game = Start-Process -FilePath "$qa/extracted/CONDENA.exe" -WorkingDirectory "$qa/extracted" -ArgumentList "--audio-driver Dummy --resolution 960x540 --log-file `"$log`"" -PassThru
           try {
             for ($attempt = 0; $attempt -lt 20; $attempt++) {
@@ -86,6 +103,21 @@ jobs:
             if ($game.HasExited -or $game.MainWindowTitle -ne 'CONDENA') { throw 'El escritorio virtual no abrió la ventana del juego' }
             if (-not (Select-String -Path $log -Pattern 'OpenGL API')) { throw 'El escritorio virtual no inició el renderizador' }
             Write-Output 'WINDOW OK · CONDENA'
+            $keyboard = New-Object -ComObject WScript.Shell
+            if (-not $keyboard.AppActivate($game.Id)) { throw 'El escritorio virtual no permite dar foco al juego' }
+            $keyboard.SendKeys('{ENTER}')
+            Start-Sleep -Milliseconds 700
+            $keyboard.SendKeys('{ENTER}')
+            Start-Sleep -Seconds 10
+            $keyboard.SendKeys('{ENTER}')
+            Start-Sleep -Seconds 10
+            $keyboard.SendKeys('{DOWN}')
+            Start-Sleep -Milliseconds 300
+            $keyboard.SendKeys('{ENTER}')
+            Start-Sleep -Milliseconds 600
+            $save = Get-Content "$profile/save_condena.json" -Raw | ConvertFrom-Json
+            if ($save.campaign.choices.comedor -ne 'B') { throw 'La entrada por teclado no guardó la segunda opción de El Comedor' }
+            Write-Output 'WINDOW KEYBOARD OK · selección guardada de El Comedor'
           }
           finally {
             if (-not $game.HasExited) { Stop-Process -Id $game.Id }
