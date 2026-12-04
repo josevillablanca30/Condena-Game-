@@ -667,7 +667,8 @@ func _open_campaign_step() -> void:
 
 func _campaign_lines(index: int) -> Array[Dictionary]:
     var lines := CondenaChapterOneScript.lines_for(index)
-    if CondenaChapterOneScript.PENDING_CLIPS.has(index):
+    var lavaderos_resolved := index == 5 and campaign_bridge.campaign.choices.has("joven")
+    if CondenaChapterOneScript.PENDING_CLIPS.has(index) and not lavaderos_resolved:
         var path: String = "res://assets/cinematics/%s.ogv" % CondenaChapterOneScript.PENDING_CLIPS[index]
         if ResourceLoader.exists(path):
             lines.push_front({"video_path": path})

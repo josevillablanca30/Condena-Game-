@@ -18,6 +18,7 @@ func _run() -> void:
     var resumed := false
     var patio_played := false
     var talleres_played := false
+    var lavaderos_played := false
     while true:
         await process_frame
         var arena = current_scene
@@ -30,7 +31,7 @@ func _run() -> void:
         if scene == 9:
             assert(visited == [0,1,2,3,4,5,6,7,8,9])
             assert(campaign.completed_fights == [0,1,2])
-            assert(patio_played and talleres_played)
+            assert(patio_played and talleres_played and lavaderos_played and resumed)
             assert(campaign.reputation == [-5,10,0][route])
             assert(campaign.moral_consequences()[["aliado_joven","pierde_moralidad","respeto_por_miedo"][route]])
             assert(campaign.choices["flaco"] == ["A","B","C"][route])
@@ -56,6 +57,15 @@ func _run() -> void:
                     assert(story.panel.visible and not story.film.visible)
                     assert(story.dialogue_label.text == CondenaChapterOneScript.lines_for(4)[0]["text"])
                     talleres_played = true
+                elif scene == 5:
+                    assert(not lavaderos_played and not campaign.choices.has("joven"))
+                    assert(story.film.stream.resource_path == "res://assets/cinematics/06_lavaderos.ogv")
+                    assert(not story.panel.visible and not story.waiting_for_choice)
+                    await story.film.finished
+                    await process_frame
+                    assert(story.panel.visible and not story.film.visible)
+                    assert(not campaign.choices.has("joven") and story.waiting_for_choice)
+                    lavaderos_played = true
                 else:
                     await story.film.finished
             elif story.waiting_for_choice:
@@ -63,6 +73,9 @@ func _run() -> void:
                     assert(talleres_played)
                     assert(story.speaker_label.text == "EL FLACO")
                     assert(story.dialogue_label.text == CondenaChapterOneScript.lines_for(4)[1]["text"])
+                    assert(story.choices_box.get_child_count() == 3)
+                if scene == 5:
+                    assert(lavaderos_played and not campaign.choices.has("joven"))
                     assert(story.choices_box.get_child_count() == 3)
                 story.choices_box.get_child(route).pressed.emit()
                 if scene == 5 and not resumed:
@@ -72,6 +85,10 @@ func _run() -> void:
                     await process_frame
                     await process_frame
                     current_scene.start_button.pressed.emit()
+                    await process_frame
+                    assert(current_scene.campaign_bridge.campaign.choices["joven"] == ["A","B","C"][route])
+                    assert(not current_scene.story_screen.film.is_playing())
+                    assert(not current_scene.story_screen.waiting_for_choice)
             else:
                 story.next_button.pressed.emit()
         elif arena.selection.visible:

@@ -1,6 +1,6 @@
 # El Pollo · recursos para Google Flow
 
-Las escenas 01 y 02 ya tienen sus videos aprobados. Las peleas de 03, 05 y 08 ocurren en el motor. Las escenas 04 y 05 ya usan los videos del patio y del pasillo entregados por José. Las tres escenas restantes conservan su presentación narrativa hasta que lleguen los otros videos.
+Las escenas 01 y 02 ya tienen sus videos aprobados. Las peleas de 03, 05 y 08 ocurren en el motor. Las escenas 04, 05 y 06 ya usan los videos del patio, el pasillo y los lavaderos entregados por José. Las escenas 07 y 09 conservan su presentación narrativa hasta que lleguen los otros videos.
 
 ## Preparación común
 
@@ -10,7 +10,7 @@ Fotograma horizontal de 1280 × 720, composición 16:9 y protagonista según el 
 |---|---|---|
 | 04 · 04_patio.ogv (integrada) | Plano medio en el patio. El protagonista se limpia la sangre de la boca. El Desconocido, de barba canosa, entra por el borde del encuadre. | 7 segundos, cámara fija. El protagonista baja la mano. El Desconocido se acerca y se detiene a distancia de conversación. Mantén la última composición un segundo. |
 | 05 · 05_talleres.ogv (integrada) | Pasillo exterior hacia los talleres. El Flaco, alto y delgado, lleva zapatillas impolutas. El protagonista avanza por el pasillo. | 6 segundos. El Flaco entra en la trayectoria del protagonista y le bloquea el paso. Ambos se detienen. Termina antes de la elección y la pelea. |
-| 06 · 06_lavaderos.ogv | Plano general de los lavaderos. El Joven queda entre tres presos. El protagonista observa desde la entrada. | 6 segundos, cámara quieta. Los tres presos cierran el espacio alrededor de El Joven. Mantén al protagonista en la entrada sin elegir por él. |
+| 06 · 06_lavaderos.ogv (integrada) | Plano general de los lavaderos. El Joven queda entre tres presos. El protagonista observa desde la entrada. | 6 segundos, cámara quieta. Los tres presos cierran el espacio alrededor de El Joven. Mantén al protagonista en la entrada sin elegir por él. |
 | 07 · 07_celda.ogv | Celda privada amoblada del módulo. El Guatón, corpulento, recibe a El Chico y El Flaco. Reserva un costado para la entrada del protagonista. | 8 segundos. El Chico y El Flaco terminan de reportarse. El protagonista es traído por la fuerza. El Guatón lo mira. Corta antes de su diálogo. |
 | 09 · 09_patio.ogv | Patio principal. Un preso violento avanza hacia El Desconocido. El protagonista puede observar el encuentro. | 8 segundos, plano continuo. El preso choca por accidente con El Desconocido, expresa disculpa y temor con su postura y se retira. Sostén a El Desconocido y al protagonista antes del diálogo final. |
 
