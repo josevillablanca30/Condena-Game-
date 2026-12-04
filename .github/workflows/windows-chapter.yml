@@ -29,12 +29,14 @@ jobs:
           Expand-Archive "$qa/editor.zip" "$qa/editor"
           tar.exe -xf "$qa/templates.zip" -C $templates --strip-components=1 templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe
           if ($LASTEXITCODE) { throw 'Extracción de la plantilla fallida' }
-          $godot = Get-ChildItem "$qa/editor" -Filter '*_console.exe' | Select-Object -First 1 -ExpandProperty FullName
-          & $godot --version
-          & $godot --headless --editor --import
-          if ($LASTEXITCODE) { throw 'Importación fallida' }
-          & $godot --headless --export-release 'Windows PC' "$qa/export/CONDENA.exe"
-          if ($LASTEXITCODE) { throw 'Exportación fallida' }
+          $godot = Get-ChildItem "$qa/editor" -Filter '*_win64.exe' | Select-Object -First 1 -ExpandProperty FullName
+          $process = Start-Process $godot -ArgumentList "--headless --editor --import --log-file `"$qa/import.log`"" -PassThru -Wait
+          Get-Content "$qa/import.log"
+          if ($process.ExitCode -ne 0) { throw "Importación fallida ($($process.ExitCode))" }
+          $arguments = "--headless --export-release `"Windows PC`" `"$qa/export/CONDENA.exe`" --log-file `"$qa/export.log`""
+          $process = Start-Process $godot -ArgumentList $arguments -PassThru -Wait
+          Get-Content "$qa/export.log"
+          if ($process.ExitCode -ne 0) { throw "Exportación fallida ($($process.ExitCode))" }
           Compress-Archive "$qa/export/CONDENA.exe" "$qa/test.zip"
           Expand-Archive "$qa/test.zip" "$qa/extracted"
           $game = "$qa/extracted/CONDENA.exe"
