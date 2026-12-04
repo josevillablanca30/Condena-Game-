@@ -141,6 +141,14 @@ func _ready() -> void:
 func _sync_hud() -> void:
     hud.visible = not selection.visible and not story_screen.visible
 
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+        if match_started and not match_over:
+            hacker.set_block(false)
+            if local_duel:
+                chico.set_block(false)
+            trigger_down = false
+
 func _input(event: InputEvent) -> void:
     if match_started and not match_over and _handle_pad(event):
         get_viewport().set_input_as_handled()
@@ -966,7 +974,7 @@ func _save_match_record(winner: String) -> void:
     match_export_path = ProjectSettings.globalize_path("user://condena_last_match.json")
 
 func _restart_or_continue() -> void:
-    if continue_chapter:
+    if continue_chapter or (campaign_mode and match_result == "EMPATE"):
         get_tree().set_meta("resume_condena", true)
     get_tree().reload_current_scene()
 

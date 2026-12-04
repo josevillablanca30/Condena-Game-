@@ -72,6 +72,14 @@ func _run() -> void:
     await process_frame
     await process_frame
     assert(not fighter.blocking)
+    pad.pressed = true
+    root.push_input(pad)
+    assert(fighter.blocking)
+    arena.pause_screen.open()
+    pad.pressed = false
+    root.push_input(pad)
+    arena.pause_screen.close()
+    assert(not fighter.blocking)
     arena._finish(false)
     assert(arena.campaign_bridge.campaign.scene_index == 3)
     assert(arena.restart_button.text == "CONTINUAR CAPÍTULO")

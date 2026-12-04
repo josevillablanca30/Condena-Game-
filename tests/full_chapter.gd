@@ -23,6 +23,7 @@ func _run() -> void:
     var guaton_dialogue_seen := false
     var final_film_played := false
     var final_dialogue_seen := false
+    var draw_retried := false
     while true:
         await process_frame
         var arena = current_scene
@@ -40,6 +41,7 @@ func _run() -> void:
             assert(campaign.reputation == [-5,10,0][route])
             assert(campaign.moral_consequences()[["aliado_joven","pierde_moralidad","respeto_por_miedo"][route]])
             assert(campaign.choices["flaco"] == ["A","B","C"][route])
+            assert(draw_retried)
             break
         var story: CondenaStoryScreen = arena.story_screen
         if story.visible:
@@ -134,6 +136,22 @@ func _run() -> void:
             arena.combat_ai.set_physics_process(false)
             # Fijar salud y distancia sólo para comprobar ambas salidas por impacto real.
             await create_timer(0.8).timeout
+            if not draw_retried:
+                # El empate debe conservar el punto de guardado y volver al selector.
+                arena.hacker.health = arena.hacker.max_health
+                arena.chico.health = arena.chico.max_health
+                arena.elapsed_seconds = arena.ROUND_LIMIT_SECONDS
+                await process_frame
+                await process_frame
+                assert(arena.match_result == "EMPATE" and not arena.continue_chapter)
+                assert(not campaign.completed_fights.has(index))
+                arena.restart_button.pressed.emit()
+                await process_frame
+                await process_frame
+                assert(current_scene.selection.visible)
+                assert(current_scene.campaign_bridge.campaign.scene_index == scene)
+                draw_retried = true
+                continue
             var win := (index + route) % 2 == 0
             var attacker: CondenaFighter = arena.hacker if win else arena.chico
             var defender: CondenaFighter = attacker.opponent

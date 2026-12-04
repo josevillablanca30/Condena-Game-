@@ -1,0 +1,67 @@
+name: CONDENA · Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/condena-combate-v02-20261107]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exportar y arrancar el EXE de Godot 4.2.2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $qa = Join-Path $env:RUNNER_TEMP 'condena'
+          $templates = Join-Path $env:APPDATA 'Godot/export_templates/4.2.2.stable'
+          New-Item -ItemType Directory -Force $qa, $templates, "$qa/export" | Out-Null
+          $release = 'https://github.com/godotengine/godot-builds/releases/download/4.2.2-stable/Godot_v4.2.2-stable'
+          curl.exe --fail --location --silent --show-error --retry 2 "$($release)_win64.exe.zip" -o "$qa/editor.zip"
+          if ($LASTEXITCODE) { throw 'Descarga del editor fallida' }
+          curl.exe --fail --location --silent --show-error --retry 2 "$($release)_export_templates.tpz" -o "$qa/templates.zip"
+          if ($LASTEXITCODE) { throw 'Descarga de las plantillas fallida' }
+          Expand-Archive "$qa/editor.zip" "$qa/editor"
+          tar.exe -xf "$qa/templates.zip" -C $templates --strip-components=1 templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe
+          if ($LASTEXITCODE) { throw 'Extracción de la plantilla fallida' }
+          $godot = Get-ChildItem "$qa/editor" -Filter '*_console.exe' | Select-Object -First 1 -ExpandProperty FullName
+          & $godot --version
+          & $godot --headless --editor --import
+          if ($LASTEXITCODE) { throw 'Importación fallida' }
+          & $godot --headless --export-release 'Windows PC' "$qa/export/CONDENA.exe"
+          if ($LASTEXITCODE) { throw 'Exportación fallida' }
+          Compress-Archive "$qa/export/CONDENA.exe" "$qa/test.zip"
+          Expand-Archive "$qa/test.zip" "$qa/extracted"
+          $game = "$qa/extracted/CONDENA.exe"
+          Get-FileHash $game -Algorithm SHA256
+          $process = Start-Process -FilePath $game -WorkingDirectory "$qa/extracted" -ArgumentList "--headless --quit-after 120 --log-file `"$qa/startup.log`"" -PassThru -Wait
+          Get-Content "$qa/startup.log"
+          if ($process.ExitCode -ne 0 -or (Select-String -Path "$qa/startup.log" -Pattern 'SCRIPT ERROR|^ERROR:')) { throw 'Fallo de arranque del EXE' }
+      - name: Probar las tres rutas en el ejecutable Windows extraído
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $qa = Join-Path $env:RUNNER_TEMP 'condena'
+          $game = "$qa/extracted/CONDENA.exe"
+          # Las plantillas release omiten assert(). Convertir las mismas aserciones
+          # en comprobaciones que funcionen en la build entregable.
+          $script = Get-Content tests/full_chapter.gd -Raw
+          $script = $script -creplace '\bassert\(', 'require('
+          $script += "`nfunc require(condition: bool) -> void:`n    if not condition:`n        push_error(str(get_stack()))`n        quit(1)`n"
+          Set-Content "$qa/full_chapter.gd" $script -Encoding utf8
+          $save = Join-Path $env:APPDATA 'Godot/app_userdata/CONDENA'
+          foreach ($route in (0..2)) {
+            if (Test-Path $save) { Move-Item $save "$qa/previous-profile-$route" }
+            $env:CONDENA_TEST_ROUTE = "$route"
+            $log = "$qa/route-$route.log"
+            $args = "--headless --fixed-fps 60 --log-file `"$log`" --script `"$qa/full_chapter.gd`""
+            $process = Start-Process -FilePath $game -WorkingDirectory "$qa/extracted" -ArgumentList $args -PassThru
+            if (-not $process.WaitForExit(90000)) { Stop-Process -Id $process.Id -Force; throw "Ruta $route agotó el tiempo" }
+            Get-Content $log
+            if ($process.ExitCode -ne 0 -or (Select-String -Path $log -Pattern 'SCRIPT ERROR|^ERROR:') -or -not (Select-String -Path $log -Pattern "FULL CHAPTER OK route $route")) { throw "Fallo de la ruta $route" }
+          }
