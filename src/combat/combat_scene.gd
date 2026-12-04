@@ -76,10 +76,7 @@ const EVENT_LABELS := {
 }
 
 func _ready() -> void:
-    var pad_confirm := InputEventJoypadButton.new()
-    pad_confirm.button_index = JOY_BUTTON_A
-    if not InputMap.action_has_event(&"ui_accept", pad_confirm):
-        InputMap.action_add_event(&"ui_accept", pad_confirm)
+    _configure_pad_navigation()
     var ink_shader := Shader.new()
     ink_shader.code = "shader_type canvas_item; void fragment(){ float shade = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114)); COLOR.rgb = vec3(shade); }"
     var ink_material := ShaderMaterial.new()
@@ -144,6 +141,21 @@ func _ready() -> void:
 
 func _sync_hud() -> void:
     hud.visible = not selection.visible and not story_screen.visible
+
+func _configure_pad_navigation() -> void:
+    var buttons := {
+        &"ui_accept": JOY_BUTTON_A,
+        &"ui_up": JOY_BUTTON_DPAD_UP,
+        &"ui_down": JOY_BUTTON_DPAD_DOWN,
+        &"ui_left": JOY_BUTTON_DPAD_LEFT,
+        &"ui_right": JOY_BUTTON_DPAD_RIGHT
+    }
+    for action in buttons:
+        var event := InputEventJoypadButton.new()
+        event.device = -1
+        event.button_index = buttons[action]
+        if not InputMap.action_has_event(action, event):
+            InputMap.action_add_event(action, event)
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:

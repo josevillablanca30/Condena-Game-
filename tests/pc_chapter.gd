@@ -107,6 +107,7 @@ func _run() -> void:
 func _press_pad(button: JoyButton) -> void:
     for pressed in [true, false]:
         var event := InputEventJoypadButton.new()
+        event.device = 1
         event.button_index = button
         event.pressed = pressed
         root.push_input(event)
