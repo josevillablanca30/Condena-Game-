@@ -1,6 +1,6 @@
 # El Pollo · recursos para Google Flow
 
-Las escenas 01 y 02 ya tienen sus videos aprobados. Las peleas de 03, 05 y 08 ocurren en el motor. Las escenas 04 a 07 ya usan los videos del patio, el pasillo, los lavaderos y la celda entregados por José. La escena 09 conserva su presentación narrativa hasta que llegue el video final.
+Las escenas 01 y 02 ya tienen sus videos aprobados. Las peleas de 03, 05 y 08 ocurren en el motor. Las escenas 04 a 07 ya usan los videos del patio, el pasillo, los lavaderos y la celda entregados por José. La escena 09 usa la toma aprobada por José: el preso choca con El Desconocido, se disculpa y se retira. Las siete cinemáticas del capítulo ya están montadas.
 
 ## Preparación común
 

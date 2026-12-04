@@ -21,6 +21,8 @@ func _run() -> void:
     var lavaderos_played := false
     var celda_played := false
     var guaton_dialogue_seen := false
+    var final_film_played := false
+    var final_dialogue_seen := false
     while true:
         await process_frame
         var arena = current_scene
@@ -34,6 +36,7 @@ func _run() -> void:
             assert(visited == [0,1,2,3,4,5,6,7,8,9])
             assert(campaign.completed_fights == [0,1,2])
             assert(patio_played and talleres_played and lavaderos_played and resumed and celda_played and guaton_dialogue_seen)
+            assert(final_film_played and final_dialogue_seen)
             assert(campaign.reputation == [-5,10,0][route])
             assert(campaign.moral_consequences()[["aliado_joven","pierde_moralidad","respeto_por_miedo"][route]])
             assert(campaign.choices["flaco"] == ["A","B","C"][route])
@@ -77,6 +80,15 @@ func _run() -> void:
                     assert(story.panel.visible and not story.film.visible)
                     assert(story.dialogue_label.text == CondenaChapterOneScript.lines_for(6)[0]["text"])
                     celda_played = true
+                elif scene == 8:
+                    assert(not final_film_played)
+                    assert(story.film.stream.resource_path == "res://assets/cinematics/09_patio.ogv")
+                    assert(not story.panel.visible)
+                    await story.film.finished
+                    await process_frame
+                    assert(story.panel.visible and not story.film.visible)
+                    assert(story.dialogue_label.text == CondenaChapterOneScript.lines_for(8)[0]["text"])
+                    final_film_played = true
                 else:
                     await story.film.finished
             elif story.waiting_for_choice:
@@ -105,6 +117,10 @@ func _run() -> void:
                     assert(celda_played)
                     assert(story.dialogue_label.text == CondenaChapterOneScript.lines_for(6)[1]["text"])
                     guaton_dialogue_seen = true
+                if scene == 8 and story.dialogue_label.text == "¿Por qué nadie te molesta a ti?":
+                    assert(final_film_played)
+                    assert(story.speaker_label.text == "PROTAGONISTA")
+                    final_dialogue_seen = true
                 story.next_button.pressed.emit()
         elif arena.selection.visible:
             arena.selection.layout.get_child(-1).pressed.emit()
