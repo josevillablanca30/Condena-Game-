@@ -12,10 +12,17 @@ func _run() -> void:
     var arena = load("res://src/combat/combat_scene.tscn").instantiate()
     root.add_child(arena)
     await process_frame
-    arena.start_button.pressed.emit()
+    await _press_pad(JOY_BUTTON_DPAD_DOWN)
+    assert(root.gui_get_focus_owner() == arena.duel_mode_button)
+    await _press_pad(JOY_BUTTON_DPAD_UP)
+    await _press_pad(JOY_BUTTON_A)
     var story: CondenaStoryScreen = arena.story_screen
     assert(story.visible and story.ambience.playing and not arena.hud.visible)
-    story.next_button.pressed.emit()
+    await _press_pad(JOY_BUTTON_START)
+    assert(paused and root.gui_get_focus_owner() == arena.pause_screen.resume)
+    await _press_pad(JOY_BUTTON_A)
+    assert(not paused and root.gui_get_focus_owner() == story.next_button)
+    await _press_pad(JOY_BUTTON_A)
     for i in 2:
         assert(story.clip_index == i and story.film.is_playing())
         await create_timer(0.6).timeout
@@ -96,3 +103,11 @@ func _run() -> void:
         assert(campaign.scene_index == index + 1)
     print("CONDENA PC OK: dos clips completos, tres réplicas y reputaciones guardadas, selector, IA, teclado, mando simulado y derrota.")
     quit()
+
+func _press_pad(button: JoyButton) -> void:
+    for pressed in [true, false]:
+        var event := InputEventJoypadButton.new()
+        event.button_index = button
+        event.pressed = pressed
+        root.push_input(event)
+        await process_frame

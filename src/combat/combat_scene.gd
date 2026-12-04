@@ -76,6 +76,10 @@ const EVENT_LABELS := {
 }
 
 func _ready() -> void:
+    var pad_confirm := InputEventJoypadButton.new()
+    pad_confirm.button_index = JOY_BUTTON_A
+    if not InputMap.action_has_event(&"ui_accept", pad_confirm):
+        InputMap.action_add_event(&"ui_accept", pad_confirm)
     var ink_shader := Shader.new()
     ink_shader.code = "shader_type canvas_item; void fragment(){ float shade = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114)); COLOR.rgb = vec3(shade); }"
     var ink_material := ShaderMaterial.new()

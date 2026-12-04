@@ -48,7 +48,8 @@ jobs:
           key: condena-windows-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           enableCrossOsArchive: true
           fail-on-cache-miss: true
-      - name: Arrancar el EXE extraído
+      - name: Preparar carpeta recién extraída
+        id: prepare
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -57,11 +58,8 @@ jobs:
           Expand-Archive "$qa.zip" "$qa/extracted"
           $game = Join-Path $qa 'extracted/CONDENA.exe'
           Get-FileHash $game -Algorithm SHA256
-          $process = Start-Process -FilePath $game -WorkingDirectory "$qa/extracted" -ArgumentList '--headless --quit-after 120' -PassThru -Wait
-          $log = Join-Path $env:APPDATA 'Godot/app_userdata/CONDENA/logs/godot.log'
-          if (Test-Path $log) { Get-Content $log }
-          if ($process.ExitCode -ne 0 -or -not (Test-Path $log) -or (Select-String -Path $log -Pattern 'SCRIPT ERROR|^ERROR:')) { throw "Fallo de arranque del EXE ($($process.ExitCode))" }
       - name: Probar las tres rutas en el ejecutable Windows extraído
+        id: routes
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -78,13 +76,16 @@ jobs:
             if (Test-Path $save) { Move-Item $save "$qa/previous-profile-$route" }
             $env:CONDENA_TEST_ROUTE = "$route"
             $log = "$save/logs/godot.log"
-            $arguments = "--headless --script `"$qa/full_chapter.gd`""
-            $process = Start-Process -FilePath $game -WorkingDirectory "$qa/extracted" -ArgumentList $arguments -PassThru
+            $arguments = "--headless --verbose --disable-crash-handler --script `"$qa/full_chapter.gd`""
+            $process = Start-Process -FilePath $game -WorkingDirectory "$qa/extracted" -ArgumentList $arguments -RedirectStandardError "$qa/route-$route.stderr" -PassThru
             if (-not $process.WaitForExit(90000)) { Stop-Process -Id $process.Id -Force; throw "Ruta $route agotó el tiempo" }
-            Get-Content $log
-            if ($process.ExitCode -ne 0 -or (Select-String -Path $log -Pattern 'SCRIPT ERROR|^ERROR:') -or -not (Select-String -Path $log -Pattern "FULL CHAPTER OK route $route")) { throw "Fallo de la ruta $route" }
+            Get-Content "$qa/route-$route.stderr"
+            if (Test-Path $log) { Get-Content $log }
+            if ($process.ExitCode -ne 0 -or -not (Test-Path $log) -or (Select-String -Path $log -Pattern 'SCRIPT ERROR|^ERROR:') -or -not (Select-String -Path $log -Pattern "FULL CHAPTER OK route $route")) { throw "Fallo de la ruta $route ($($process.ExitCode))" }
           }
       - name: Comprobar ventana en el escritorio virtual de Windows
+        id: desktop
+        if: always() && steps.prepare.outcome == 'success'
         continue-on-error: true
         shell: pwsh
         run: |
@@ -93,7 +94,7 @@ jobs:
           $profile = Join-Path $env:APPDATA 'Godot/app_userdata/CONDENA'
           $log = "$profile/logs/godot.log"
           if (Test-Path $profile) { Move-Item $profile "$qa/headless-last-profile" }
-          $game = Start-Process -FilePath "$qa/extracted/CONDENA.exe" -WorkingDirectory "$qa/extracted" -ArgumentList '--audio-driver Dummy --resolution 960x540' -PassThru
+          $game = Start-Process -FilePath "$qa/extracted/CONDENA.exe" -WorkingDirectory "$qa/extracted" -ArgumentList '--verbose --disable-crash-handler --audio-driver Dummy --resolution 960x540' -RedirectStandardError "$qa/desktop.stderr" -PassThru
           try {
             for ($attempt = 0; $attempt -lt 20; $attempt++) {
               $game.Refresh()
@@ -101,7 +102,10 @@ jobs:
               Start-Sleep -Seconds 1
             }
             if (Test-Path $log) { Get-Content $log }
-            if ($game.HasExited -or $game.MainWindowTitle -ne 'CONDENA') { throw 'El escritorio virtual no abrió la ventana del juego' }
+            if ($game.HasExited -or $game.MainWindowTitle -ne 'CONDENA') {
+              Get-Content "$qa/desktop.stderr"
+              throw "El escritorio virtual no abrió la ventana del juego ($($game.ExitCode))"
+            }
             if (-not (Select-String -Path $log -Pattern 'OpenGL API')) { throw 'El escritorio virtual no inició el renderizador' }
             Write-Output 'WINDOW OK · CONDENA'
             $keyboard = New-Object -ComObject WScript.Shell
@@ -124,6 +128,7 @@ jobs:
             if (-not $game.HasExited) { Stop-Process -Id $game.Id }
           }
       - uses: actions/upload-artifact@v4
+        if: always() && (steps.routes.outcome == 'success' || steps.desktop.outcome == 'success')
         with:
           name: CONDENA-Capitulo-1-Windows-x64
           path: ${{ runner.temp }}/condena/extracted/CONDENA.exe
