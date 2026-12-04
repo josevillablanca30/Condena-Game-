@@ -16,6 +16,7 @@ func _run() -> void:
     current_scene.start_button.pressed.emit()
     var visited: Array[int] = []
     var resumed := false
+    var patio_played := false
     while true:
         await process_frame
         var arena = current_scene
@@ -28,6 +29,7 @@ func _run() -> void:
         if scene == 9:
             assert(visited == [0,1,2,3,4,5,6,7,8,9])
             assert(campaign.completed_fights == [0,1,2])
+            assert(patio_played)
             assert(campaign.reputation == [-5,10,0][route])
             assert(campaign.moral_consequences()[["aliado_joven","pierde_moralidad","respeto_por_miedo"][route]])
             assert(campaign.choices["flaco"] == ["A","B","C"][route])
@@ -35,7 +37,17 @@ func _run() -> void:
         var story: CondenaStoryScreen = arena.story_screen
         if story.visible:
             if story.film.is_playing():
-                await story.film.finished
+                if scene == 3:
+                    assert(not patio_played)
+                    assert(story.film.stream.resource_path == "res://assets/cinematics/04_patio.ogv")
+                    assert(not story.panel.visible)
+                    await story.film.finished
+                    await process_frame
+                    assert(story.panel.visible and not story.film.visible)
+                    assert(story.dialogue_label.text == CondenaChapterOneScript.lines_for(3)[0]["text"])
+                    patio_played = true
+                else:
+                    await story.film.finished
             elif story.waiting_for_choice:
                 story.choices_box.get_child(route).pressed.emit()
                 if scene == 5 and not resumed:
