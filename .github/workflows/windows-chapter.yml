@@ -57,9 +57,10 @@ jobs:
           Expand-Archive "$qa.zip" "$qa/extracted"
           $game = Join-Path $qa 'extracted/CONDENA.exe'
           Get-FileHash $game -Algorithm SHA256
-          $process = Start-Process -FilePath $game -WorkingDirectory "$qa/extracted" -ArgumentList "--headless --quit-after 120 --log-file `"$qa/startup.log`"" -PassThru -Wait
-          if (Test-Path "$qa/startup.log") { Get-Content "$qa/startup.log" }
-          if ($process.ExitCode -ne 0 -or -not (Test-Path "$qa/startup.log") -or (Select-String -Path "$qa/startup.log" -Pattern 'SCRIPT ERROR|^ERROR:')) { throw "Fallo de arranque del EXE ($($process.ExitCode))" }
+          $process = Start-Process -FilePath $game -WorkingDirectory "$qa/extracted" -ArgumentList '--headless --quit-after 120' -PassThru -Wait
+          $log = Join-Path $env:APPDATA 'Godot/app_userdata/CONDENA/logs/godot.log'
+          if (Test-Path $log) { Get-Content $log }
+          if ($process.ExitCode -ne 0 -or -not (Test-Path $log) -or (Select-String -Path $log -Pattern 'SCRIPT ERROR|^ERROR:')) { throw "Fallo de arranque del EXE ($($process.ExitCode))" }
       - name: Probar las tres rutas en el ejecutable Windows extraído
         shell: pwsh
         run: |
@@ -76,8 +77,8 @@ jobs:
           foreach ($route in (0..2)) {
             if (Test-Path $save) { Move-Item $save "$qa/previous-profile-$route" }
             $env:CONDENA_TEST_ROUTE = "$route"
-            $log = "$qa/route-$route.log"
-            $arguments = "--headless --log-file `"$log`" --script `"$qa/full_chapter.gd`""
+            $log = "$save/logs/godot.log"
+            $arguments = "--headless --script `"$qa/full_chapter.gd`""
             $process = Start-Process -FilePath $game -WorkingDirectory "$qa/extracted" -ArgumentList $arguments -PassThru
             if (-not $process.WaitForExit(90000)) { Stop-Process -Id $process.Id -Force; throw "Ruta $route agotó el tiempo" }
             Get-Content $log
@@ -89,10 +90,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $qa = Join-Path $env:RUNNER_TEMP 'condena'
-          $log = "$qa/window.log"
           $profile = Join-Path $env:APPDATA 'Godot/app_userdata/CONDENA'
+          $log = "$profile/logs/godot.log"
           if (Test-Path $profile) { Move-Item $profile "$qa/headless-last-profile" }
-          $game = Start-Process -FilePath "$qa/extracted/CONDENA.exe" -WorkingDirectory "$qa/extracted" -ArgumentList "--audio-driver Dummy --resolution 960x540 --log-file `"$log`"" -PassThru
+          $game = Start-Process -FilePath "$qa/extracted/CONDENA.exe" -WorkingDirectory "$qa/extracted" -ArgumentList '--audio-driver Dummy --resolution 960x540' -PassThru
           try {
             for ($attempt = 0; $attempt -lt 20; $attempt++) {
               $game.Refresh()
@@ -122,3 +123,9 @@ jobs:
           finally {
             if (-not $game.HasExited) { Stop-Process -Id $game.Id }
           }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CONDENA-Capitulo-1-Windows-x64
+          path: ${{ runner.temp }}/condena/extracted/CONDENA.exe
+          if-no-files-found: error
+          retention-days: 1
